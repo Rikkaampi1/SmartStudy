@@ -136,3 +136,7 @@ The project is developed through iterative implementation, testing, architectura
 Matvey — project design, architecture, development, and testing.
 
 GitHub: [Rikkaampi1](https://github.com/Rikkaampi1)
+
+## License
+
+SmartStudy is licensed under the [MIT License](LICENSE).
