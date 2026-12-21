@@ -1,15 +1,39 @@
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+**/build/
+
+# Android Studio / IntelliJ IDEA
+.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+
+# Local configuration
 local.properties
+
+# Android build artifacts
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+secrets.properties
+credentials.json
+service-account.json
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini
