@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.example.smartstudy.ui.theme.SmartSpacing
 
 @Composable
 fun TodayScreen(
@@ -29,9 +30,9 @@ fun TodayScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(vertical = 16.dp)
+            .padding(horizontal = SmartSpacing.ExtraLarge),
+        verticalArrangement = Arrangement.spacedBy(SmartSpacing.Large),
+        contentPadding = PaddingValues(vertical = SmartSpacing.Large)
     ) {
         item {
             Text(
@@ -61,8 +62,8 @@ fun TodayScreen(
                 )
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(SmartSpacing.ExtraLarge),
+                    verticalArrangement = Arrangement.spacedBy(SmartSpacing.Medium)
                 ) {
                     Text("ПРОГРЕСС ДНЯ")
 
@@ -103,7 +104,7 @@ fun TodayScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(SmartSpacing.Medium),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
