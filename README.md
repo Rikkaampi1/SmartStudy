@@ -1,5 +1,7 @@
 # SmartStudy 2.0
 
+[![Android CI](https://github.com/Rikkaampi1/SmartStudy/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/Rikkaampi1/SmartStudy/actions/workflows/android-ci.yml)
+
 **Less planning. More learning.**
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
