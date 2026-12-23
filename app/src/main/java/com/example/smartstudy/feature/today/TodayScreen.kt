@@ -8,10 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.example.smartstudy.ui.theme.SmartSpacing
+import com.example.smartstudy.core.model.StudyTask
+import com.example.smartstudy.feature.today.components.TaskCard
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -20,53 +19,56 @@ import java.util.Locale
 fun TodayScreen(
     state: TodayUiState,
     onTaskChecked: (String, Boolean) -> Unit,
-    onTaskCreated: (String) -> Unit,
+    onCreateTask: () -> Unit,
+    onEditTask: (StudyTask) -> Unit,
     onTaskDeleted: (String) -> Unit,
     onErrorDismissed: () -> Unit
 ) {
-    var showCreateDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    var taskTitle by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var taskToDelete by rememberSaveable {
+    var taskToDeleteId by rememberSaveable {
         mutableStateOf<String?>(null)
     }
 
-    val date = LocalDate.now().format(
+    val taskToDelete = state.tasks.find {
+        it.id == taskToDeleteId
+    }
+
+    val today = LocalDate.now().format(
         DateTimeFormatter.ofPattern(
-            "d MMMM, EEEE",
+            "EEEE, d MMMM",
             Locale.forLanguageTag("ru")
         )
     )
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = SmartSpacing.ExtraLarge),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            horizontal = 20.dp,
+            vertical = 16.dp
+        ),
         verticalArrangement =
-            Arrangement.spacedBy(SmartSpacing.Large),
-        contentPadding =
-            PaddingValues(vertical = SmartSpacing.Large)
+            Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(
-                text = date,
-                color =
-                    MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(
+                verticalArrangement =
+                    Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = today.replaceFirstChar {
+                        it.uppercase()
+                    },
+                    style =
+                        MaterialTheme.typography.bodyMedium,
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-            Spacer(Modifier.height(6.dp))
-
-            Text(
-                text = "Твой учебный день",
-                style =
-                    MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+                Text(
+                    text = "Твой учебный день",
+                    style =
+                        MaterialTheme.typography.headlineMedium
+                )
+            }
         }
 
         item {
@@ -74,18 +76,22 @@ fun TodayScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier =
-                        Modifier.padding(SmartSpacing.ExtraLarge),
+                    modifier = Modifier.padding(20.dp),
                     verticalArrangement =
-                        Arrangement.spacedBy(SmartSpacing.Medium)
+                        Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("ПРОГРЕСС ЗАДАЧ")
+                    Text(
+                        text = "ПРОГРЕСС ЗАДАЧ",
+                        style =
+                            MaterialTheme.typography.labelMedium
+                    )
 
                     Text(
                         text = "${state.progressPercent}%",
                         style =
                             MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold
+                        color =
+                            MaterialTheme.colorScheme.primary
                     )
 
                     LinearProgressIndicator(
@@ -94,8 +100,10 @@ fun TodayScreen(
                     )
 
                     Text(
-                        "${state.completedCount} из " +
-                                "${state.totalCount} задач выполнено"
+                        text = "${state.completedCount} из " +
+                                "${state.totalCount} задач выполнено",
+                        style =
+                            MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -108,15 +116,13 @@ fun TodayScreen(
             ) {
                 Text(
                     text = "Мои задачи",
+                    modifier = Modifier.weight(1f),
                     style =
-                        MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
+                        MaterialTheme.typography.titleLarge
                 )
 
                 Button(
-                    onClick = {
-                        showCreateDialog = true
-                    }
+                    onClick = onCreateTask
                 ) {
                     Text("+ Задача")
                 }
@@ -126,7 +132,9 @@ fun TodayScreen(
         if (state.isLoading) {
             item {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator()
@@ -136,145 +144,65 @@ fun TodayScreen(
             item {
                 Text(
                     text = "Пока нет задач. Создай первую!",
+                    style =
+                        MaterialTheme.typography.bodyMedium,
                     color =
                         MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-
-        items(
-            items = state.tasks,
-            key = { it.id }
-        ) { task ->
-            Card(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(SmartSpacing.Medium),
-                    verticalAlignment =
-                        Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = task.title,
-                            fontWeight = FontWeight.Medium,
-                            textDecoration =
-                                if (task.completed) {
-                                    TextDecoration.LineThrough
-                                } else {
-                                    TextDecoration.None
-                                }
-                        )
-
-                        Text(
-                            text = task.estimatedMinutes?.let {
-                                "$it мин"
-                            } ?: "Время не оценено",
-                            style =
-                                MaterialTheme.typography.bodySmall,
-                            color =
-                                MaterialTheme.colorScheme
-                                    .onSurfaceVariant
-                        )
-                    }
-
-                    Checkbox(
-                        checked = task.completed,
-                        onCheckedChange = {
-                            onTaskChecked(task.id, it)
-                        }
-                    )
-
-                    TextButton(
-                        onClick = {
-                            taskToDelete = task.id
-                        }
-                    ) {
-                        Text("Удалить")
-                    }
-                }
-            }
-        }
-    }
-
-    if (showCreateDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCreateDialog = false
-                taskTitle = ""
-            },
-            title = {
-                Text("Новая задача")
-            },
-            text = {
-                OutlinedTextField(
-                    value = taskTitle,
-                    onValueChange = {
-                        taskTitle = it
+        } else {
+            items(
+                items = state.tasks,
+                key = { it.id }
+            ) { task ->
+                TaskCard(
+                    task = task,
+                    onChecked = { checked ->
+                        onTaskChecked(task.id, checked)
                     },
-                    label = {
-                        Text("Название задачи")
+                    onEdit = {
+                        onEditTask(task)
                     },
-                    singleLine = true
+                    onDelete = {
+                        taskToDeleteId = task.id
+                    }
                 )
-            },
-            confirmButton = {
-                Button(
-                    enabled = taskTitle.isNotBlank(),
-                    onClick = {
-                        onTaskCreated(taskTitle.trim())
-                        taskTitle = ""
-                        showCreateDialog = false
-                    }
-                ) {
-                    Text("Создать")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showCreateDialog = false
-                        taskTitle = ""
-                    }
-                ) {
-                    Text("Отмена")
-                }
             }
-        )
+        }
     }
 
-    taskToDelete?.let { taskId ->
+    if (taskToDelete != null) {
         AlertDialog(
             onDismissRequest = {
-                taskToDelete = null
+                taskToDeleteId = null
             },
             title = {
                 Text("Удалить задачу?")
             },
             text = {
-                Text("Это действие нельзя отменить.")
+                Text(
+                    "Задача «${taskToDelete.title}» " +
+                            "будет удалена."
+                )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onTaskDeleted(taskId)
-                        taskToDelete = null
+                        onTaskDeleted(taskToDelete.id)
+                        taskToDeleteId = null
                     }
                 ) {
                     Text(
                         text = "Удалить",
-                        color = MaterialTheme.colorScheme.error
+                        color =
+                            MaterialTheme.colorScheme.error
                     )
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
-                        taskToDelete = null
+                        taskToDeleteId = null
                     }
                 ) {
                     Text("Отмена")

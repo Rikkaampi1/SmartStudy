@@ -24,6 +24,12 @@ class TodayViewModel(
     val uiState: StateFlow<TodayUiState> =
         _uiState.asStateFlow()
 
+    private val _editorState =
+        MutableStateFlow<TaskEditorUiState?>(null)
+
+    val editorState: StateFlow<TaskEditorUiState?> =
+        _editorState.asStateFlow()
+
     init {
         observeTasks()
     }
@@ -55,6 +61,99 @@ class TodayViewModel(
         }
     }
 
+    fun openCreateTaskEditor() {
+        if (_editorState.value != null) return
+
+        _editorState.value = TaskEditorUiState(
+            initialState = TaskEditorState()
+        )
+    }
+
+    fun openEditTaskEditor(task: StudyTask) {
+        if (_editorState.value != null) return
+
+        _editorState.value = TaskEditorUiState(
+            initialState = TaskEditorState.fromTask(task)
+        )
+    }
+
+    fun dismissTaskEditor() {
+        if (_editorState.value?.isSaving == true) return
+
+        _editorState.value = null
+    }
+
+    fun saveTask(editorState: TaskEditorState) {
+        val currentEditor = _editorState.value ?: return
+
+        if (currentEditor.isSaving) return
+
+        if (
+            currentEditor.initialState.taskId !=
+            editorState.taskId
+        ) return
+
+        if (!editorState.isValid) {
+            _editorState.value = currentEditor.copy(
+                errorMessage = "Проверь данные задачи"
+            )
+            return
+        }
+
+        _editorState.value = currentEditor.copy(
+            isSaving = true,
+            errorMessage = null
+        )
+
+        viewModelScope.launch {
+            try {
+                if (editorState.isEditing) {
+                    val taskId =
+                        requireNotNull(editorState.taskId)
+
+                    val existingTask = checkNotNull(
+                        repository.getTaskById(taskId)
+                    ) {
+                        "Task not found"
+                    }
+
+                    val updatedTask =
+                        editorState.toTask(existingTask)
+
+                    check(
+                        repository.updateTask(updatedTask)
+                    ) {
+                        "Task not found"
+                    }
+                } else {
+                    repository.createTask(
+                        editorState.toTask()
+                    )
+                }
+
+                _editorState.value = null
+
+            } catch (error: CancellationException) {
+                throw error
+
+            } catch (error: Exception) {
+                _editorState.update {
+                    it?.copy(
+                        isSaving = false,
+                        errorMessage = when (error) {
+                            is IllegalArgumentException ->
+                                "Проверь данные задачи"
+
+                            else ->
+                                "Не удалось сохранить задачу. " +
+                                        "Попробуй ещё раз."
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     fun createTask(title: String) {
         executeOperation {
             repository.createTask(
@@ -77,46 +176,17 @@ class TodayViewModel(
                     completed
                 )
             ) {
-                "Задача не найдена"
+                "Task not found"
             }
         }
     }
 
     fun deleteTask(taskId: String) {
         executeOperation {
-            check(repository.deleteTask(taskId)) {
-                "Задача не найдена"
-            }
-        }
-    }
-
-
-    fun saveTask(editorState: TaskEditorState) {
-        executeOperation {
-            require(editorState.isValid)
-
-            if (editorState.isEditing) {
-                val taskId = requireNotNull(
-                    editorState.taskId
-                )
-
-                val existingTask = checkNotNull(
-                    repository.getTaskById(taskId)
-                ) {
-                    "Task not found"
-                }
-
-                val updatedTask = editorState.toTask(
-                    existingTask
-                )
-
-                check(repository.updateTask(updatedTask)) {
-                    "Task not found"
-                }
-            } else {
-                repository.createTask(
-                    editorState.toTask()
-                )
+            check(
+                repository.deleteTask(taskId)
+            ) {
+                "Task not found"
             }
         }
     }
@@ -133,14 +203,17 @@ class TodayViewModel(
         viewModelScope.launch {
             try {
                 operation()
+
             } catch (error: CancellationException) {
                 throw error
+
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
                         errorMessage = when (error) {
                             is IllegalArgumentException ->
                                 "Проверь данные задачи"
+
                             else ->
                                 "Не удалось выполнить операцию"
                         }

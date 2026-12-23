@@ -10,7 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smartstudy.feature.common.PlaceholderScreen
 import com.example.smartstudy.feature.today.TodayScreen
 import com.example.smartstudy.feature.today.TodayViewModel
-
+import com.example.smartstudy.feature.today.components.TaskEditorDialog
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartStudyApp(
@@ -21,6 +21,9 @@ fun SmartStudyApp(
     }
 
     val todayState by todayViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    val editorState by todayViewModel.editorState
         .collectAsStateWithLifecycle()
 
     Scaffold(
@@ -64,7 +67,8 @@ fun SmartStudyApp(
                 Screen.TODAY -> TodayScreen(
                     state = todayState,
                     onTaskChecked = todayViewModel::setTaskCompleted,
-                    onTaskCreated = todayViewModel::createTask,
+                    onCreateTask = todayViewModel::openCreateTaskEditor,
+                    onEditTask = todayViewModel::openEditTaskEditor,
                     onTaskDeleted = todayViewModel::deleteTask,
                     onErrorDismissed = todayViewModel::clearError
                 )
@@ -85,5 +89,15 @@ fun SmartStudyApp(
                 )
             }
         }
+    }
+
+    editorState?.let { editor ->
+        TaskEditorDialog(
+            initialState = editor.initialState,
+            isSaving = editor.isSaving,
+            errorMessage = editor.errorMessage,
+            onDismiss = todayViewModel::dismissTaskEditor,
+            onSave = todayViewModel::saveTask
+        )
     }
 }
