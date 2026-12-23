@@ -90,6 +90,37 @@ class TodayViewModel(
         }
     }
 
+
+    fun saveTask(editorState: TaskEditorState) {
+        executeOperation {
+            require(editorState.isValid)
+
+            if (editorState.isEditing) {
+                val taskId = requireNotNull(
+                    editorState.taskId
+                )
+
+                val existingTask = checkNotNull(
+                    repository.getTaskById(taskId)
+                ) {
+                    "Task not found"
+                }
+
+                val updatedTask = editorState.toTask(
+                    existingTask
+                )
+
+                check(repository.updateTask(updatedTask)) {
+                    "Task not found"
+                }
+            } else {
+                repository.createTask(
+                    editorState.toTask()
+                )
+            }
+        }
+    }
+
     fun clearError() {
         _uiState.update {
             it.copy(errorMessage = null)
