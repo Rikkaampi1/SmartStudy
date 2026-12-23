@@ -1,5 +1,6 @@
 package com.example.smartstudy.feature.today
 
+import com.example.smartstudy.core.model.EstimateSource
 import com.example.smartstudy.core.model.StudyTask
 import org.junit.Assert.*
 import org.junit.Test
@@ -12,54 +13,102 @@ class TaskEditorStateTest {
     }
 
     @Test
-    fun validTitleProducesValidState() {
+    fun titleAloneIsEnoughToCreateTask() {
         val state = TaskEditorState(
             title = "DevOps"
         )
 
         assertTrue(state.isValid)
+        assertNull(state.estimatedMinutes)
+
+        assertEquals(
+            EstimateSource.UNKNOWN,
+            state.estimateSource
+        )
     }
 
     @Test
-    fun hoursAndMinutesAreConvertedCorrectly() {
+    fun manualEstimateIsValid() {
         val state = TaskEditorState(
-            estimatedHours = "2",
-            estimatedMinutes = "30"
-        )
+            title = "DevOps"
+        ).withManualEstimate(150)
 
-        assertEquals(150, state.totalMinutes)
+        assertTrue(state.isValid)
+        assertEquals(150, state.estimatedMinutes)
+
+        assertEquals(
+            EstimateSource.MANUAL,
+            state.estimateSource
+        )
     }
 
     @Test
-    fun invalidDurationIsRejected() {
+    fun estimateCanBeRemoved() {
         val state = TaskEditorState(
-            title = "DevOps",
-            estimatedHours = "-1",
-            estimatedMinutes = "0"
-        )
+            title = "DevOps"
+        ).withManualEstimate(150)
+            .withoutEstimate()
 
-        assertFalse(state.isValid)
+        assertTrue(state.isValid)
+        assertNull(state.estimatedMinutes)
+
+        assertEquals(
+            EstimateSource.UNKNOWN,
+            state.estimateSource
+        )
     }
 
     @Test
     fun zeroDurationIsRejected() {
         val state = TaskEditorState(
             title = "DevOps",
-            estimatedHours = "0",
-            estimatedMinutes = "0"
+            estimatedMinutes = 0,
+            estimateSource = EstimateSource.MANUAL
         )
 
         assertFalse(state.isValid)
     }
 
     @Test
-    fun invalidMinutesAreRejected() {
+    fun negativeDurationIsRejected() {
         val state = TaskEditorState(
             title = "DevOps",
-            estimatedMinutes = "60"
+            estimatedMinutes = -30,
+            estimateSource = EstimateSource.MANUAL
         )
 
         assertFalse(state.isValid)
+    }
+
+    @Test
+    fun estimateWithoutSourceIsRejected() {
+        val state = TaskEditorState(
+            title = "DevOps",
+            estimatedMinutes = 60
+        )
+
+        assertFalse(state.isValid)
+    }
+
+    @Test
+    fun sourceWithoutEstimateIsRejected() {
+        val state = TaskEditorState(
+            title = "DevOps",
+            estimateSource = EstimateSource.MANUAL
+        )
+
+        assertFalse(state.isValid)
+    }
+
+    @Test
+    fun aiEstimateIsSupported() {
+        val state = TaskEditorState(
+            title = "DevOps",
+            estimatedMinutes = 180,
+            estimateSource = EstimateSource.AI
+        )
+
+        assertTrue(state.isValid)
     }
 
     @Test
@@ -80,6 +129,29 @@ class TaskEditorStateTest {
 
         assertEquals("DevOps", task.title)
         assertTrue(task.id.isNotBlank())
+        assertNull(task.estimatedMinutes)
+    }
+
+    @Test
+    fun sourceUrlIsPreserved() {
+        val task = TaskEditorState(
+            title = "DevOps",
+            sourceUrl = " https://example.com/task "
+        ).toTask()
+
+        assertEquals(
+            "https://example.com/task",
+            task.sourceUrl
+        )
+    }
+
+    @Test
+    fun emptySourceUrlBecomesNull() {
+        val task = TaskEditorState(
+            title = "DevOps"
+        ).toTask()
+
+        assertNull(task.sourceUrl)
     }
 
     @Test
@@ -88,16 +160,21 @@ class TaskEditorStateTest {
             id = "1",
             title = "DevOps",
             priority = 3,
-            estimatedMinutes = 150
+            estimatedMinutes = 150,
+            estimateSource = EstimateSource.MANUAL
         )
 
         val state = TaskEditorState.fromTask(task)
 
         assertTrue(state.isEditing)
         assertEquals("1", state.taskId)
-        assertEquals("2", state.estimatedHours)
-        assertEquals("30", state.estimatedMinutes)
+        assertEquals(150, state.estimatedMinutes)
         assertEquals(3, state.priority)
+
+        assertEquals(
+            EstimateSource.MANUAL,
+            state.estimateSource
+        )
     }
 
     @Test

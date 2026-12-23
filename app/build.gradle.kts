@@ -44,6 +44,12 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets {
+        getByName("androidTest") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
 }
 
 ksp {
@@ -88,4 +94,6 @@ dependencies {
 
     // Room Testing
     androidTestImplementation(libs.androidx.room.testing)
+
+    implementation(platform(libs.kotlinx.serialization.bom))
 }

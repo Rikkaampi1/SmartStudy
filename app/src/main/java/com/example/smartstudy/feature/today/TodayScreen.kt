@@ -171,8 +171,9 @@ fun TodayScreen(
                         )
 
                         Text(
-                            text =
-                                "${task.estimatedMinutes} мин",
+                            text = task.estimatedMinutes?.let {
+                                "$it мин"
+                            } ?: "Время не оценено",
                             style =
                                 MaterialTheme.typography.bodySmall,
                             color =

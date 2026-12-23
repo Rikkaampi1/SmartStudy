@@ -18,11 +18,15 @@ data class TaskEntity(
 
     val priority: Int = 2,
 
-    val estimatedMinutes: Int = 60,
+    val estimatedMinutes: Int? = null,
 
     val deadlineAt: Long? = null,
 
     val createdAt: Long = System.currentTimeMillis(),
 
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+
+    val estimateSource: String = "UNKNOWN",
+
+    val sourceUrl: String? = null
 )

@@ -2,11 +2,13 @@ package com.example.smartstudy.data.repository
 
 import com.example.smartstudy.core.database.dao.TaskDao
 import com.example.smartstudy.core.model.StudyTask
+import com.example.smartstudy.core.model.EstimateSource
 import com.example.smartstudy.data.mapper.toDomain
 import com.example.smartstudy.data.mapper.toEntity
 import com.example.smartstudy.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
 
 class RoomTaskRepository(
     private val taskDao: TaskDao
@@ -80,7 +82,9 @@ class RoomTaskRepository(
         return taskDao.countTasks()
     }
 
+
     private fun validateTask(task: StudyTask) {
+
         require(task.id.isNotBlank()) {
             "Task ID cannot be empty"
         }
@@ -93,8 +97,17 @@ class RoomTaskRepository(
             "Task priority must be between 1 and 3"
         }
 
-        require(task.estimatedMinutes > 0) {
+        val estimate = task.estimatedMinutes
+
+        require(estimate == null || estimate > 0) {
             "Estimated duration must be positive"
+        }
+
+        require(
+            (estimate == null) ==
+                    (task.estimateSource == EstimateSource.UNKNOWN)
+        ) {
+            "Estimate source does not match duration"
         }
     }
 }

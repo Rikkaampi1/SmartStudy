@@ -1,6 +1,7 @@
 package com.example.smartstudy.data.mapper
 
 import com.example.smartstudy.core.database.entity.TaskEntity
+import com.example.smartstudy.core.model.EstimateSource
 import com.example.smartstudy.core.model.StudyTask
 
 fun TaskEntity.toDomain(): StudyTask {
@@ -13,7 +14,11 @@ fun TaskEntity.toDomain(): StudyTask {
         estimatedMinutes = estimatedMinutes,
         deadlineAt = deadlineAt,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        estimateSource = EstimateSource.valueOf(
+            estimateSource
+        ),
+        sourceUrl = sourceUrl
     )
 }
 
@@ -27,6 +32,8 @@ fun StudyTask.toEntity(): TaskEntity {
         estimatedMinutes = estimatedMinutes,
         deadlineAt = deadlineAt,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        estimateSource = estimateSource.name,
+        sourceUrl = sourceUrl
     )
 }

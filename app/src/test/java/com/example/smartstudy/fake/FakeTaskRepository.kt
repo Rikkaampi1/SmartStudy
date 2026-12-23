@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-
+import com.example.smartstudy.core.model.EstimateSource
 class FakeTaskRepository(
     initialTasks: List<StudyTask> = emptyList()
 ) : TaskRepository {
@@ -33,7 +33,14 @@ class FakeTaskRepository(
         require(task.id.isNotBlank())
         require(task.title.isNotBlank())
         require(task.priority in 1..3)
-        require(task.estimatedMinutes > 0)
+        val estimate = task.estimatedMinutes
+
+        require(estimate == null || estimate > 0)
+
+        require(
+            (estimate == null) ==
+                    (task.estimateSource == EstimateSource.UNKNOWN)
+        )
         require(tasks.value.none { it.id == task.id })
 
         tasks.update {

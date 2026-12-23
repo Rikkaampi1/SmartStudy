@@ -1,5 +1,6 @@
 package com.example.smartstudy.feature.today
 
+import com.example.smartstudy.core.model.EstimateSource
 import com.example.smartstudy.core.model.StudyTask
 import java.util.UUID
 
@@ -8,32 +9,47 @@ data class TaskEditorState(
     val title: String = "",
     val description: String = "",
     val priority: Int = 2,
-    val estimatedHours: String = "1",
-    val estimatedMinutes: String = "0",
-    val deadlineAt: Long? = null
+    val estimatedMinutes: Int? = null,
+    val estimateSource: EstimateSource = EstimateSource.UNKNOWN,
+    val deadlineAt: Long? = null,
+    val sourceUrl: String = ""
 ) {
 
     val isEditing: Boolean
         get() = taskId != null
 
-    val totalMinutes: Int
-        get() {
-            val hours = estimatedHours.toIntOrNull() ?: return 0
-            val minutes = estimatedMinutes.toIntOrNull() ?: return 0
-
-            if (hours !in 0..10000 || minutes !in 0..59) {
-                return 0
-            }
-
-            return hours * 60 + minutes
-        }
-
     val isValid: Boolean
         get() = title.isNotBlank() &&
                 priority in 1..3 &&
-                totalMinutes > 0
+                (estimatedMinutes == null ||
+                        estimatedMinutes > 0) &&
+                (
+                        (estimatedMinutes == null) ==
+                                (estimateSource == EstimateSource.UNKNOWN)
+                        )
 
-    fun toTask(existingTask: StudyTask? = null): StudyTask {
+    fun withManualEstimate(
+        minutes: Int
+    ): TaskEditorState {
+        require(minutes > 0)
+
+        return copy(
+            estimatedMinutes = minutes,
+            estimateSource = EstimateSource.MANUAL
+        )
+    }
+
+    fun withoutEstimate(): TaskEditorState {
+        return copy(
+            estimatedMinutes = null,
+            estimateSource = EstimateSource.UNKNOWN
+        )
+    }
+
+    fun toTask(
+        existingTask: StudyTask? = null
+    ): StudyTask {
+
         require(isValid) {
             "Invalid task editor state"
         }
@@ -56,8 +72,11 @@ data class TaskEditorState(
             title = title.trim(),
             description = description.trim(),
             priority = priority,
-            estimatedMinutes = totalMinutes,
+            estimatedMinutes = estimatedMinutes,
+            estimateSource = estimateSource,
             deadlineAt = deadlineAt,
+            sourceUrl = sourceUrl.trim()
+                .ifBlank { null },
             completed = existingTask?.completed ?: false,
             createdAt = existingTask?.createdAt ?: now,
             updatedAt = now
@@ -67,16 +86,16 @@ data class TaskEditorState(
     companion object {
 
         fun fromTask(task: StudyTask): TaskEditorState {
+
             return TaskEditorState(
                 taskId = task.id,
                 title = task.title,
                 description = task.description,
                 priority = task.priority,
-                estimatedHours =
-                    (task.estimatedMinutes / 60).toString(),
-                estimatedMinutes =
-                    (task.estimatedMinutes % 60).toString(),
-                deadlineAt = task.deadlineAt
+                estimatedMinutes = task.estimatedMinutes,
+                estimateSource = task.estimateSource,
+                deadlineAt = task.deadlineAt,
+                sourceUrl = task.sourceUrl.orEmpty()
             )
         }
     }
