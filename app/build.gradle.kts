@@ -69,6 +69,7 @@ dependencies {
 
     // Unit tests
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // Android instrumented tests
     androidTestImplementation(platform(libs.androidx.compose.bom))

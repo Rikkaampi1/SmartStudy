@@ -7,7 +7,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.smartstudy.feature.common.PlaceholderScreen
 import com.example.smartstudy.feature.today.TodayScreen
 import com.example.smartstudy.feature.today.TodayViewModel
@@ -15,7 +14,7 @@ import com.example.smartstudy.feature.today.TodayViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartStudyApp(
-    todayViewModel: TodayViewModel = viewModel()
+    todayViewModel: TodayViewModel
 ) {
     var selectedScreen by rememberSaveable {
         mutableStateOf(Screen.TODAY)
@@ -64,8 +63,10 @@ fun SmartStudyApp(
 
                 Screen.TODAY -> TodayScreen(
                     state = todayState,
-                    onTaskChecked =
-                        todayViewModel::setTaskCompleted
+                    onTaskChecked = todayViewModel::setTaskCompleted,
+                    onTaskCreated = todayViewModel::createTask,
+                    onTaskDeleted = todayViewModel::deleteTask,
+                    onErrorDismissed = todayViewModel::clearError
                 )
 
                 Screen.PROJECTS -> PlaceholderScreen(

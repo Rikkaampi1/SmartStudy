@@ -1,53 +1,121 @@
 package com.example.smartstudy.feature.today
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.smartstudy.core.model.StudyTask
+import com.example.smartstudy.domain.repository.TaskRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
 
-class TodayViewModel : ViewModel() {
+class TodayViewModel(
+    private val repository: TaskRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        TodayUiState(
-            tasks = listOf(
-                StudyTask(
-                    id = "1",
-                    title = "DevOps — анализ требований",
-                    time = "12:00–13:30"
-                ),
-                StudyTask(
-                    id = "2",
-                    title = "Разработка SmartStudy",
-                    time = "15:00–17:00"
-                ),
-                StudyTask(
-                    id = "3",
-                    title = "Изучение Kotlin",
-                    time = "18:00–19:00"
-                )
-            )
-        )
+        TodayUiState(isLoading = true)
     )
 
     val uiState: StateFlow<TodayUiState> =
         _uiState.asStateFlow()
 
+    init {
+        observeTasks()
+    }
+
+    private fun observeTasks() {
+        viewModelScope.launch {
+            repository.observeAllTasks()
+                .catch { error ->
+                    if (error is CancellationException) {
+                        throw error
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage =
+                                "Не удалось загрузить задачи"
+                        )
+                    }
+                }
+                .collect { tasks ->
+                    _uiState.update {
+                        it.copy(
+                            tasks = tasks,
+                            isLoading = false
+                        )
+                    }
+                }
+        }
+    }
+
+    fun createTask(title: String) {
+        executeOperation {
+            repository.createTask(
+                StudyTask(
+                    id = UUID.randomUUID().toString(),
+                    title = title
+                )
+            )
+        }
+    }
+
     fun setTaskCompleted(
         taskId: String,
         completed: Boolean
     ) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                tasks = currentState.tasks.map { task ->
-                    if (task.id == taskId) {
-                        task.copy(completed = completed)
-                    } else {
-                        task
-                    }
+        executeOperation {
+            check(
+                repository.setTaskCompleted(
+                    taskId,
+                    completed
+                )
+            ) {
+                "Задача не найдена"
+            }
+        }
+    }
+
+    fun deleteTask(taskId: String) {
+        executeOperation {
+            check(repository.deleteTask(taskId)) {
+                "Задача не найдена"
+            }
+        }
+    }
+
+    fun clearError() {
+        _uiState.update {
+            it.copy(errorMessage = null)
+        }
+    }
+
+    private fun executeOperation(
+        operation: suspend () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = when (error) {
+                            is IllegalArgumentException ->
+                                "Проверь данные задачи"
+                            else ->
+                                "Не удалось выполнить операцию"
+                        }
+                    )
                 }
-            )
+            }
         }
     }
 }

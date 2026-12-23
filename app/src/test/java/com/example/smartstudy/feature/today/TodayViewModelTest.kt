@@ -1,130 +1,219 @@
 package com.example.smartstudy.feature.today
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import androidx.lifecycle.ViewModelStore
+import com.example.smartstudy.core.model.StudyTask
+import com.example.smartstudy.fake.FakeTaskRepository
+import com.example.smartstudy.util.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModelTest {
 
-    @Test
-    fun initialStateContainsThreeTasks() {
-        val viewModel = TodayViewModel()
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
 
-        val state = viewModel.uiState.value
+    private val viewModelStore = ViewModelStore()
 
-        assertEquals(3, state.totalCount)
-        assertEquals(0, state.completedCount)
-        assertEquals(0, state.progressPercent)
+    private fun createViewModel(
+        tasks: List<StudyTask> = emptyList()
+    ): TodayViewModel {
+        val repository = FakeTaskRepository(tasks)
+        return TodayViewModel(repository).also {
+            viewModelStore.put("today", it)
+        }
     }
 
-    @Test
-    fun completingTaskUpdatesState() {
-        val viewModel = TodayViewModel()
-
-        viewModel.setTaskCompleted("1", true)
-
-        val state = viewModel.uiState.value
-
-        assertTrue(
-            state.tasks.first { it.id == "1" }.completed
+    private fun sampleTasks(): List<StudyTask> {
+        return listOf(
+            StudyTask(id = "1", title = "DevOps"),
+            StudyTask(id = "2", title = "SmartStudy"),
+            StudyTask(id = "3", title = "Kotlin")
         )
+    }
 
-        assertEquals(1, state.completedCount)
-        assertEquals(33, state.progressPercent)
+    @After
+    fun tearDown() {
+        viewModelStore.clear()
     }
 
     @Test
-    fun uncheckingTaskRestoresState() {
-        val viewModel = TodayViewModel()
+    fun emptyRepositoryProducesEmptyState() = runTest {
+        val viewModel = createViewModel()
+
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.totalCount)
+        assertEquals(0, viewModel.uiState.value.progressPercent)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun existingTasksAreLoaded() = runTest {
+        val viewModel = createViewModel(sampleTasks())
+
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.totalCount)
+        assertEquals(0, viewModel.uiState.value.completedCount)
+    }
+
+    @Test
+    fun creatingTaskUpdatesState() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.createTask("Изучить Room")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+
+        assertEquals(1, state.totalCount)
+        assertEquals("Изучить Room", state.tasks.first().title)
+        assertFalse(state.tasks.first().completed)
+    }
+
+    @Test
+    fun blankTitleProducesError() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.createTask("   ")
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.totalCount)
+        assertNotNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun completingTaskUpdatesProgress() = runTest {
+        val viewModel = createViewModel(sampleTasks())
 
         viewModel.setTaskCompleted("1", true)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.completedCount)
+        assertEquals(33, viewModel.uiState.value.progressPercent)
+    }
+
+    @Test
+    fun uncheckingTaskRestoresProgress() = runTest {
+        val viewModel = createViewModel(sampleTasks())
+
+        viewModel.setTaskCompleted("1", true)
+        advanceUntilIdle()
+
         viewModel.setTaskCompleted("1", false)
+        advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-
-        assertFalse(
-            state.tasks.first { it.id == "1" }.completed
-        )
-
-        assertEquals(0, state.completedCount)
-        assertEquals(0, state.progressPercent)
+        assertEquals(0, viewModel.uiState.value.completedCount)
+        assertEquals(0, viewModel.uiState.value.progressPercent)
     }
 
     @Test
-    fun completingTaskDoesNotAffectOtherTasks() {
-        val viewModel = TodayViewModel()
+    fun completingTaskDoesNotAffectOtherTasks() = runTest {
+        val viewModel = createViewModel(sampleTasks())
 
         viewModel.setTaskCompleted("1", true)
+        advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val tasks = viewModel.uiState.value.tasks
 
-        assertTrue(
-            state.tasks.first { it.id == "1" }.completed
-        )
-
-        assertFalse(
-            state.tasks.first { it.id == "2" }.completed
-        )
-
-        assertFalse(
-            state.tasks.first { it.id == "3" }.completed
-        )
+        assertTrue(tasks.first { it.id == "1" }.completed)
+        assertFalse(tasks.first { it.id == "2" }.completed)
+        assertFalse(tasks.first { it.id == "3" }.completed)
     }
 
     @Test
-    fun completingAllTasksReturns100Percent() {
-        val viewModel = TodayViewModel()
+    fun completingAllTasksReturns100Percent() = runTest {
+        val viewModel = createViewModel(sampleTasks())
+
+        sampleTasks().forEach {
+            viewModel.setTaskCompleted(it.id, true)
+        }
+
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.completedCount)
+        assertEquals(100, viewModel.uiState.value.progressPercent)
+    }
+
+    @Test
+    fun repeatedCompletionDoesNotDuplicateProgress() = runTest {
+        val viewModel = createViewModel(sampleTasks())
 
         viewModel.setTaskCompleted("1", true)
-        viewModel.setTaskCompleted("2", true)
-        viewModel.setTaskCompleted("3", true)
+        advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        viewModel.setTaskCompleted("1", true)
+        advanceUntilIdle()
 
-        assertEquals(3, state.completedCount)
-        assertEquals(100, state.progressPercent)
+        assertEquals(1, viewModel.uiState.value.completedCount)
+        assertEquals(33, viewModel.uiState.value.progressPercent)
     }
 
     @Test
-    fun unknownTaskIdDoesNotChangeState() {
-        val viewModel = TodayViewModel()
+    fun deletingTaskRemovesItFromState() = runTest {
+        val viewModel = createViewModel(sampleTasks())
 
-        val initialState = viewModel.uiState.value
+        viewModel.deleteTask("2")
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.totalCount)
+
+        assertFalse(
+            viewModel.uiState.value.tasks.any { it.id == "2" }
+        )
+    }
+
+    @Test
+    fun unknownTaskIdProducesErrorWithoutChangingTasks() = runTest {
+        val viewModel = createViewModel(sampleTasks())
+
+        advanceUntilIdle()
+
+        val previousTasks = viewModel.uiState.value.tasks
 
         viewModel.setTaskCompleted("unknown", true)
+        advanceUntilIdle()
 
         assertEquals(
-            initialState,
-            viewModel.uiState.value
+            previousTasks,
+            viewModel.uiState.value.tasks
         )
+
+        assertNotNull(viewModel.uiState.value.errorMessage)
     }
 
     @Test
-    fun completingSameTaskTwiceDoesNotDuplicateProgress() {
-        val viewModel = TodayViewModel()
+    fun clearErrorRemovesErrorMessage() = runTest {
+        val viewModel = createViewModel()
 
-        viewModel.setTaskCompleted("1", true)
-        viewModel.setTaskCompleted("1", true)
+        viewModel.createTask("")
+        advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        assertNotNull(viewModel.uiState.value.errorMessage)
 
-        assertEquals(1, state.completedCount)
-        assertEquals(33, state.progressPercent)
+        viewModel.clearError()
+
+        assertNull(viewModel.uiState.value.errorMessage)
     }
 
     @Test
-    fun previousStateRemainsUnchanged() {
-        val viewModel = TodayViewModel()
+    fun previousStateRemainsUnchanged() = runTest {
+        val viewModel = createViewModel(sampleTasks())
+
+        advanceUntilIdle()
 
         val previousState = viewModel.uiState.value
 
         viewModel.setTaskCompleted("1", true)
+        advanceUntilIdle()
 
         assertEquals(0, previousState.completedCount)
-        assertEquals(
-            1,
-            viewModel.uiState.value.completedCount
-        )
+        assertEquals(1, viewModel.uiState.value.completedCount)
     }
 }

@@ -3,7 +3,9 @@ package com.example.smartstudy.feature.today
 import com.example.smartstudy.core.model.StudyTask
 
 data class TodayUiState(
-    val tasks: List<StudyTask> = emptyList()
+    val tasks: List<StudyTask> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null
 ) {
     val completedCount: Int
         get() = tasks.count { it.completed }
